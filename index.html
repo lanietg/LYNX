@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LYNX — UVM</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --red: #C8102E; --red-dark: #9e0c23; --red-light: #fdf0f2; --red-mid: #f5c2cb;
+      --gray: #f5f5f7; --gray-2: #e8e8ed; --gray-3: #86868b; --black: #1d1d1f;
+      --white: #ffffff; --warning: #ff9500; --green: #34c759;
+    }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: #f0f0f0;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh;
+    }
+    .phone {
+      width: 340px; height: 720px;
+      background: var(--white); border-radius: 50px; overflow: hidden;
+      position: relative;
+      box-shadow: 0 0 0 10px #d0d0d0, 0 0 0 12px #b8b8b8, 0 30px 60px rgba(0,0,0,0.18);
+    }
+    .phone::before {
+      content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      width: 110px; height: 30px; background: #1a1a1a;
+      border-radius: 0 0 18px 18px; z-index: 100;
+    }
+    .status-bar {
+      position: absolute; top: 12px; left: 0; right: 0;
+      padding: 0 24px; display: flex; justify-content: space-between;
+      align-items: center; z-index: 99; font-size: 11px; font-weight: 600;
+    }
+    .status-bar .time { font-size: 13px; font-weight: 700; color: var(--black); }
+    .status-icons { display: flex; gap: 5px; align-items: center; color: var(--black); font-size: 11px; }
+    .screen {
+      position: absolute; inset: 0; opacity: 0; pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    .screen.active { opacity: 1; pointer-events: all; }
+
+    /* ════ LOGIN ════ */
+    #login {
+      background: var(--white); display: flex; flex-direction: column;
+      align-items: center; padding: 60px 28px 40px;
+    }
+    .login-logo { width: 70px; height: 70px; margin-bottom: 14px; margin-top: 14px; object-fit: contain; }
+    .login-title { font-family: 'DM Serif Display', serif; font-size: 24px; color: var(--red); letter-spacing: 5px; margin-bottom: 6px; }
+    .login-subtitle { font-size: 13px; color: var(--gray-3); margin-bottom: 36px; }
+    .login-form { width: 100%; display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+    .input-group { position: relative; }
+    .input-group input {
+      width: 100%; padding: 14px 14px 14px 42px; border: 1.5px solid var(--gray-2);
+      border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 14px;
+      color: var(--black); background: var(--gray); outline: none; transition: border-color 0.2s;
+    }
+    .input-group input:focus { border-color: var(--red); background: white; }
+    .input-group .input-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--gray-3); }
+    .input-group input::placeholder { color: #aaa; }
+    .forgot { text-align: right; font-size: 12px; color: var(--red); margin-top: -6px; cursor: pointer; }
+    .remember { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--gray-3); }
+    .remember input[type=checkbox] { accent-color: var(--red); width: 13px; height: 13px; }
+    .btn-login {
+      width: 100%; padding: 15px; background: var(--red); color: white; border: none;
+      border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s; margin-top: 6px;
+    }
+    .btn-login:hover { background: var(--red-dark); }
+    .divider { display: flex; align-items: center; gap: 10px; color: var(--gray-3); font-size: 12px; margin: 2px 0; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--gray-2); }
+    .btn-faceid {
+      width: 100%; padding: 13px; background: white; border: 1.5px solid var(--gray-2);
+      border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+      color: var(--black); cursor: pointer; display: flex; align-items: center; justify-content: center;
+      gap: 8px; transition: all 0.2s;
+    }
+    .btn-faceid:hover { background: var(--gray); }
+    .faceid-icon { width: 22px; height: 22px; border: 2px solid var(--green); border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--green); }
+    .login-footer { margin-top: auto; font-size: 12px; color: var(--gray-3); }
+    .login-footer span { color: var(--red); cursor: pointer; }
+
+    /* ════ SCANNING ════ */
+    #scanning {
+      background: #0a0a0a; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 26px;
+    }
+    .scan-ring { width: 130px; height: 130px; position: relative; display: flex; align-items: center; justify-content: center; }
+    .scan-ring::before {
+      content: ''; position: absolute; inset: 0; border-radius: 50%;
+      border: 3px solid transparent; border-top-color: var(--green); border-right-color: var(--green);
+      animation: scanSpin 1s linear infinite;
+    }
+    .scan-ring::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 2px solid rgba(52,199,89,0.2); }
+    @keyframes scanSpin { to { transform: rotate(360deg); } }
+    .scan-face { font-size: 52px; animation: scanPulse 1s ease-in-out infinite; }
+    @keyframes scanPulse { 0%,100%{opacity:0.7;transform:scale(1)} 50%{opacity:1;transform:scale(1.05)} }
+    .scan-text { color: white; font-size: 16px; font-weight: 500; }
+    .scan-sub { color: rgba(255,255,255,0.4); font-size: 13px; }
+
+    /* ════ DASHBOARD ════ */
+    #dashboard { background: var(--gray); display: flex; flex-direction: column; overflow: hidden; }
+    .dash-header {
+      background: white; padding: 46px 18px 13px;
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--gray-2);
+    }
+    .dash-logo { display: flex; align-items: center; gap: 6px; }
+    .dash-logo-img { width: 26px; height: 26px; object-fit: contain; }
+    .dash-logo-text { font-family: 'DM Serif Display', serif; font-size: 18px; color: var(--red); letter-spacing: 2px; }
+    .dash-header-right { display: flex; align-items: center; gap: 10px; }
+    .notif-btn { width: 32px; height: 32px; background: var(--gray); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; position: relative; cursor: pointer; }
+    .notif-dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; background: var(--red); border-radius: 50%; border: 1.5px solid white; }
+    .avatar { width: 32px; height: 32px; background: var(--red); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 11px; font-weight: 700; cursor: pointer; transition: transform 0.2s; }
+    .avatar:hover { transform: scale(1.08); }
+    .dash-content { flex: 1; overflow-y: auto; padding: 0 0 70px; -webkit-overflow-scrolling: touch; }
+    .dash-content::-webkit-scrollbar { display: none; }
+    .greeting-section { background: white; padding: 13px 18px 16px; margin-bottom: 7px; }
+    .greeting-name { font-size: 15px; font-weight: 600; color: var(--black); margin-bottom: 3px; }
+    .greeting-info { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--gray-3); }
+    .greeting-info span { color: var(--red); }
+    .alert-banner { margin: 0 14px 7px; background: #fff5f7; border: 1px solid #ffd0d8; border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.2s; }
+    .alert-banner:hover { transform: scale(0.99); }
+    .alert-icon { font-size: 17px; }
+    .alert-content { flex: 1; }
+    .alert-title { font-size: 13px; font-weight: 600; color: var(--red); margin-bottom: 2px; }
+    .alert-sub { font-size: 11px; color: var(--gray-3); }
+    .alert-arrow { color: var(--red); font-size: 14px; }
+    .section-header { padding: 13px 18px 10px; font-size: 14px; font-weight: 600; color: var(--black); }
+    .quick-grid { display: flex; justify-content: space-around; padding: 0 10px 14px; background: white; margin-bottom: 7px; }
+    .quick-item { display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; padding: 10px 6px 6px; border-radius: 10px; transition: background 0.2s; min-width: 52px; }
+    .quick-item:hover { background: var(--gray); }
+    .quick-icon { width: 38px; height: 38px; background: var(--red-light); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+    .quick-label { font-size: 10px; color: var(--black); text-align: center; font-weight: 500; line-height: 1.2; }
+    .agenda-section { background: white; margin-bottom: 7px; }
+    .agenda-header { padding: 13px 18px 3px; display: flex; justify-content: space-between; align-items: center; }
+    .agenda-title { font-size: 14px; font-weight: 600; color: var(--black); }
+    .agenda-date { font-size: 11px; color: var(--gray-3); }
+    .agenda-more { font-size: 12px; color: var(--red); cursor: pointer; }
+    .agenda-item { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--gray-2); cursor: pointer; transition: background 0.2s; }
+    .agenda-item:last-child { border-bottom: none; }
+    .agenda-item:hover { background: var(--gray); }
+    .agenda-time { font-size: 11px; color: var(--gray-3); min-width: 42px; line-height: 1.4; font-weight: 500; }
+    .agenda-bar { width: 3px; height: 34px; background: var(--red); border-radius: 2px; flex-shrink: 0; }
+    .agenda-info { flex: 1; }
+    .agenda-class { font-size: 13px; font-weight: 500; color: var(--black); margin-bottom: 2px; }
+    .agenda-room { font-size: 11px; color: var(--gray-3); }
+    .summary-section { background: white; margin-bottom: 7px; }
+    .summary-header { padding: 13px 18px 3px; display: flex; justify-content: space-between; align-items: center; }
+    .summary-title { font-size: 14px; font-weight: 600; color: var(--black); }
+    .summary-more { font-size: 12px; color: var(--red); cursor: pointer; }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--gray-2); margin: 7px 0; }
+    .summary-card { background: white; padding: 13px 10px; text-align: center; cursor: pointer; transition: background 0.2s; }
+    .summary-card:hover { background: var(--red-light); }
+    .summary-value { font-size: 18px; font-weight: 700; color: var(--black); margin-bottom: 3px; }
+    .summary-value.warning { color: var(--warning); }
+    .summary-label { font-size: 10px; color: var(--gray-3); line-height: 1.3; }
+    .ai-banner { margin: 0 14px 7px; background: linear-gradient(135deg,#fff0f2,#ffeef5); border: 1px solid var(--red-mid); border-radius: 12px; padding: 13px; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: transform 0.2s; }
+    .ai-banner:hover { transform: scale(0.99); }
+    .ai-icon { font-size: 20px; }
+    .ai-content { flex: 1; }
+    .ai-title { font-size: 13px; font-weight: 600; color: var(--red); margin-bottom: 2px; }
+    .ai-sub { font-size: 11px; color: var(--gray-3); }
+    .ai-sub strong { color: var(--red); }
+    .ai-arrow { font-size: 16px; color: var(--red); }
+    .notifs-section { background: white; margin-bottom: 7px; }
+    .notifs-header { padding: 13px 18px 3px; display: flex; justify-content: space-between; align-items: center; }
+    .notifs-title { font-size: 14px; font-weight: 600; color: var(--black); }
+    .notif-dot-red { width: 7px; height: 7px; background: var(--red); border-radius: 50%; display: inline-block; margin-left: 5px; }
+    .notifs-all { font-size: 12px; color: var(--red); cursor: pointer; }
+    .notif-item { display: flex; align-items: flex-start; gap: 9px; padding: 10px 18px; border-bottom: 1px solid var(--gray-2); }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-bullet { width: 6px; height: 6px; background: var(--red); border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+    .notif-text { font-size: 12px; color: var(--black); line-height: 1.4; }
+    .notif-time { font-size: 10px; color: var(--gray-3); margin-top: 2px; }
+
+    /* ── BOTTOM NAV ── */
+    .bottom-nav {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(255,255,255,0.95); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--gray-2); display: flex; padding: 8px 0 16px;
+    }
+    .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; padding: 3px 0; }
+    .nav-icon { font-size: 19px; color: var(--gray-3); transition: color 0.2s; }
+    .nav-item.active .nav-icon { color: var(--red); }
+    .nav-label { font-size: 9px; color: var(--gray-3); font-weight: 500; }
+    .nav-item.active .nav-label { color: var(--red); }
+
+    /* ── TOAST ── */
+    .toast {
+      position: absolute; bottom: 90px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(0,0,0,0.85); color: white; padding: 10px 18px;
+      border-radius: 18px; font-size: 12px; white-space: nowrap;
+      opacity: 0; transition: all 0.3s; z-index: 999; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ════ OVERLAY SCREENS ════ */
+    .overlay-screen {
+      position: absolute; inset: 0; background: var(--gray);
+      display: flex; flex-direction: column; z-index: 50;
+      transform: translateX(100%); transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+      overflow: hidden;
+    }
+    .overlay-screen.open { transform: translateX(0); }
+    .overlay-header {
+      background: white; padding: 50px 18px 14px;
+      display: flex; align-items: center; gap: 10px;
+      border-bottom: 1px solid var(--gray-2);
+    }
+    .overlay-back { font-size: 22px; color: var(--red); cursor: pointer; border: none; background: none; }
+    .overlay-title { font-size: 16px; font-weight: 600; color: var(--black); }
+    .overlay-content { flex: 1; overflow-y: auto; padding: 14px 0 20px; }
+    .overlay-content::-webkit-scrollbar { display: none; }
+
+    /* ─ Asesorías overlay ─ */
+    .asesoria-alert {
+      margin: 0 14px 12px; background: linear-gradient(135deg, #fff0f2, #fde8ec);
+      border: 1px solid var(--red-mid); border-radius: 12px; padding: 13px 14px;
+    }
+    .asesoria-alert-title { font-size: 12px; font-weight: 700; color: var(--red); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+    .asesoria-alert-text { font-size: 11.5px; color: #6b1020; line-height: 1.5; }
+    .asesoria-card {
+      background: white; margin: 0 14px 10px; border-radius: 14px; padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .asesoria-name { font-size: 14px; font-weight: 600; color: var(--black); margin-bottom: 4px; }
+    .asesoria-role { font-size: 12px; color: var(--red); margin-bottom: 8px; }
+    .asesoria-avail { font-size: 12px; color: var(--gray-3); display: flex; align-items: center; gap: 6px; }
+    .avail-dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; }
+    .btn-agendar {
+      width: 100%; margin-top: 12px; padding: 10px; background: var(--red);
+      color: white; border: none; border-radius: 10px; font-size: 13px; font-weight: 600;
+      cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background 0.2s;
+    }
+    .btn-agendar:hover { background: var(--red-dark); }
+
+    /* ─ Coordinador overlay ─ */
+    .coord-card { background: white; margin: 0 14px 10px; border-radius: 14px; padding: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .coord-avatar { width: 54px; height: 54px; background: var(--red-light); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 10px; }
+    .coord-name { font-size: 14px; font-weight: 600; color: var(--black); margin-bottom: 4px; }
+    .coord-role { font-size: 12px; color: var(--red); margin-bottom: 8px; }
+    .coord-avail { font-size: 12px; color: var(--gray-3); display: flex; align-items: center; gap: 6px; }
+    .btn-contactar { width: 100%; margin-top: 12px; padding: 10px; background: var(--black); color: white; border: none; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+
+    /* ─ Pagos y becas overlay ─ */
+    .beca-banner { margin: 0 14px 12px; background: linear-gradient(135deg, #fff8e1, #fff3cd); border: 1px solid #ffd54f; border-radius: 12px; padding: 14px; }
+    .beca-title { font-size: 13px; font-weight: 600; color: #b8860b; margin-bottom: 4px; }
+    .beca-text { font-size: 12px; color: #7a5c00; }
+    .pago-section-title { font-size: 13px; font-weight: 600; color: var(--black); padding: 0 14px 8px; }
+    .pago-item { background: white; margin: 0 14px 8px; border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .pago-item:hover { background: var(--red-light); }
+    .pago-name { font-size: 13px; font-weight: 500; color: var(--black); }
+    .pago-arrow { color: var(--red); font-size: 16px; }
+
+    /* ─ Calificaciones overlay ─ */
+    .cal-header-card { background: white; margin: 0 14px 10px; border-radius: 12px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .cal-periodo { font-size: 12px; color: var(--red); font-weight: 600; margin-bottom: 4px; }
+    .cal-subtitle { font-size: 13px; color: var(--gray-3); }
+    .cal-item { background: white; margin: 0 14px 6px; border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .cal-materia { font-size: 13px; font-weight: 500; color: var(--black); }
+    .cal-grade { font-size: 15px; font-weight: 700; }
+    .grade-high { color: var(--green); }
+    .grade-mid { color: var(--warning); }
+    .grade-pending { font-size: 12px; color: var(--gray-3); font-weight: 500; }
+
+    /* ─ Horarios overlay ─ */
+    .schedule-table { margin: 0 10px; overflow-x: auto; }
+    .schedule-table table { width: 100%; border-collapse: collapse; font-size: 9px; }
+    .schedule-table th { background: var(--red); color: white; padding: 6px 3px; text-align: center; font-weight: 600; }
+    .schedule-table td { padding: 3px; border: 1px solid var(--gray-2); vertical-align: top; height: 28px; }
+    .sch-block { border-radius: 5px; padding: 3px 4px; font-size: 9px; font-weight: 600; line-height: 1.2; }
+    .sch-prog { background: #b3d4f5; color: #1a4d7c; }
+    .sch-esta { background: #e5b99b; color: #6b3210; }
+    .sch-fisi { background: #a8d5b5; color: #1a5c30; }
+    .sch-mate { background: #c9b3e8; color: #4a1f7a; }
+    .sch-lein { background: #7ee8e0; color: #0d5c58; }
+    .sch-prin { background: #f5b7b1; color: #7b241c; }
+    .sch-sgti { background: #82c3ec; color: #1a4d7c; }
+    .sch-time { font-size: 8px; color: var(--gray-3); margin-bottom: 1px; }
+
+    /* ─ Credencial overlay ─ */
+    #ov-credencial {
+      z-index: 80;
+      background: #f2f2f7;
+    }
+    .credencial-wrap {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 20px 24px 30px;
+    }
+    .credencial-card {
+      width: 100%; border-radius: 24px; overflow: hidden;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+    }
+    .credencial-top {
+      background: var(--red); padding: 24px 20px 40px;
+      display: flex; flex-direction: column; align-items: center;
+      position: relative;
+    }
+    .credencial-uvm-logo {
+      font-family: 'DM Serif Display', serif; font-size: 28px; font-weight: 700;
+      color: white; letter-spacing: 4px; margin-bottom: 4px;
+    }
+    .credencial-bump {
+      position: absolute; bottom: -28px; left: 50%; transform: translateX(-50%);
+      width: 56px; height: 56px; background: var(--red); border-radius: 50%;
+    }
+    .credencial-body {
+      background: #fce8ec; padding: 42px 20px 24px;
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+    }
+    .credencial-role {
+      font-size: 13px; font-weight: 700; color: var(--red); letter-spacing: 0.5px; margin-bottom: 8px;
+    }
+    .credencial-name {
+      font-size: 19px; font-weight: 800; color: #1a1a2e; line-height: 1.2; margin-bottom: 10px;
+    }
+    .credencial-carrera {
+      font-size: 11px; color: #555; line-height: 1.5; margin-bottom: 4px;
+    }
+    .credencial-campus {
+      font-size: 11px; color: #777; margin-bottom: 18px;
+    }
+    .credencial-qr-wrap {
+      background: white; padding: 12px; border-radius: 12px;
+      margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .credencial-qr {
+      width: 110px; height: 110px;
+    }
+    .credencial-matricula {
+      font-size: 16px; font-weight: 800; color: #1a1a2e; letter-spacing: 1px; margin-bottom: 4px;
+    }
+    .credencial-vigencia {
+      font-size: 11px; color: var(--red); font-weight: 600; letter-spacing: 0.5px;
+    }
+    .credencial-subtitle {
+      font-size: 11px; color: var(--gray-3); margin-top: 14px; text-align: center;
+    }
+
+    /* ─ Notificaciones overlay ─ */
+    #ov-notificaciones {
+      z-index: 70;
+    }
+    .notif-full-item {
+      background: white; margin: 0 14px 8px; border-radius: 14px; padding: 14px 16px;
+      display: flex; gap: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      cursor: pointer; transition: background 0.2s;
+    }
+    .notif-full-item:hover { background: var(--red-light); }
+    .notif-full-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+    .notif-full-content { flex: 1; }
+    .notif-full-title { font-size: 13px; font-weight: 600; color: var(--black); margin-bottom: 3px; }
+    .notif-full-text { font-size: 12px; color: var(--gray-3); line-height: 1.4; }
+    .notif-full-time { font-size: 10px; color: var(--gray-3); margin-top: 4px; font-weight: 500; }
+    .notif-badge-new { display: inline-block; background: var(--red); color: white; font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 6px; margin-left: 6px; vertical-align: middle; }
+    .notif-section-label { font-size: 11px; font-weight: 600; color: var(--gray-3); padding: 8px 14px 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* ─ Materias en riesgo overlay ─ */
+    #ov-riesgo { z-index: 70; }
+    .riesgo-card {
+      background: white; margin: 0 14px 10px; border-radius: 14px; padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 14px;
+    }
+    .riesgo-icon { width: 42px; height: 42px; background: #fff5e6; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+    .riesgo-name { font-size: 13px; font-weight: 600; color: var(--black); margin-bottom: 3px; }
+    .riesgo-sub { font-size: 11px; color: var(--gray-3); }
+    .riesgo-grade { font-size: 18px; font-weight: 800; color: var(--warning); margin-left: auto; flex-shrink: 0; }
+    .riesgo-tip { margin: 0 14px 10px; background: #fff8e1; border: 1px solid #ffd54f; border-radius: 12px; padding: 12px 14px; font-size: 12px; color: #7a5c00; line-height: 1.5; }
+
+    /* ─ Promedio overlay ─ */
+    #ov-promedio { z-index: 70; }
+    .promedio-banner {
+      margin: 0 14px 12px; background: linear-gradient(135deg, #e8f5e9, #f1f8f2);
+      border: 1px solid #a5d6a7; border-radius: 14px; padding: 18px;
+    }
+    .promedio-value { font-size: 48px; font-weight: 800; color: var(--green); text-align: center; margin-bottom: 4px; }
+    .promedio-label { font-size: 13px; color: #388e3c; text-align: center; font-weight: 500; }
+    .promedio-msg { margin: 0 14px 12px; background: white; border-radius: 14px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); font-size: 13px; color: var(--black); line-height: 1.6; }
+    .promedio-cae { margin: 0 14px 12px; background: #f0f4ff; border: 1px solid #c5cef5; border-radius: 12px; padding: 13px 14px; font-size: 12px; color: #3949ab; line-height: 1.5; }
+    .promedio-cae strong { font-weight: 700; }
+
+    /* ─ Materias aprobadas overlay ─ */
+    #ov-aprobadas { z-index: 70; }
+    .aprobada-card {
+      background: white; margin: 0 14px 8px; border-radius: 14px; padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .aprobada-left { display: flex; align-items: center; gap: 12px; }
+    .aprobada-icon { width: 38px; height: 38px; background: #e8f5e9; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+    .aprobada-name { font-size: 13px; font-weight: 600; color: var(--black); margin-bottom: 2px; }
+    .aprobada-periodo { font-size: 11px; color: var(--gray-3); }
+    .aprobada-grade { font-size: 18px; font-weight: 800; color: var(--green); }
+
+    /* ─ Más menu overlay ─ */
+    #ov-mas {
+      z-index: 60;
+      background: #f2f2f7;
+      transform: translateY(100%);
+      transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+    }
+    #ov-mas.open { transform: translateY(0); }
+    .mas-header {
+      background: var(--red); padding: 50px 18px 20px;
+      display: flex; align-items: flex-end; justify-content: space-between;
+    }
+    .mas-header-title { font-family: 'DM Serif Display', serif; font-size: 22px; color: white; letter-spacing: 1px; }
+    .mas-header-sub { font-size: 11px; color: rgba(255,255,255,0.7); margin-top: 2px; }
+    .mas-close { font-size: 22px; color: rgba(255,255,255,0.85); cursor: pointer; border: none; background: none; padding-bottom: 4px; }
+    .mas-content { flex: 1; overflow-y: auto; padding: 16px 0 30px; }
+    .mas-content::-webkit-scrollbar { display: none; }
+    .mas-section-label { font-size: 11px; font-weight: 700; color: var(--gray-3); padding: 6px 16px 8px; text-transform: uppercase; letter-spacing: 0.6px; }
+    .mas-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px 12px; }
+    .mas-card {
+      background: white; border-radius: 16px; padding: 16px 14px;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+      cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    }
+    .mas-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+    .mas-card-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .mas-card-label { font-size: 12px; font-weight: 600; color: var(--black); line-height: 1.3; }
+    .mas-card-sub { font-size: 10px; color: var(--gray-3); line-height: 1.3; margin-top: -6px; }
+    .mas-list { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .mas-list-item {
+      background: white; border-radius: 14px; padding: 14px 16px;
+      display: flex; align-items: center; gap: 12px; cursor: pointer;
+      transition: all 0.2s; box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    }
+    .mas-list-item:hover { background: var(--red-light); }
+    .mas-list-icon { font-size: 20px; flex-shrink: 0; }
+    .mas-list-content { flex: 1; }
+    .mas-list-label { font-size: 13px; font-weight: 600; color: var(--black); }
+    .mas-list-sub { font-size: 11px; color: var(--gray-3); margin-top: 1px; }
+    .mas-list-arrow { color: var(--gray-3); font-size: 16px; }
+    .mas-profile-card {
+      background: white; margin: 0 14px 12px; border-radius: 16px;
+      padding: 16px; display: flex; align-items: center; gap: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07); cursor: pointer;
+      transition: background 0.2s;
+    }
+    .mas-profile-card:hover { background: var(--red-light); }
+    .mas-avatar { width: 48px; height: 48px; background: var(--red); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 16px; font-weight: 700; flex-shrink: 0; }
+    .mas-profile-name { font-size: 14px; font-weight: 700; color: var(--black); margin-bottom: 2px; }
+    .mas-profile-sub { font-size: 11px; color: var(--gray-3); }
+    .mas-profile-arrow { color: var(--gray-3); font-size: 18px; margin-left: auto; }
+
+    @keyframes fadeSlideUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+    .dash-content > * { animation: fadeSlideUp 0.4s ease forwards; }
+  </style>
+</head>
+<body>
+
+<div class="phone">
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <span class="time">9:41</span>
+    <div class="status-icons"><span>▲</span><span>WiFi</span><span>🔋</span></div>
+  </div>
+
+  <!-- ══ LOGIN ══ -->
+  <div class="screen active" id="login">
+    <img src="LOGO.png" class="login-logo" alt="LYNX" onerror="this.style.display='none';document.getElementById('logo-fallback-login').style.display='block'">
+    <div id="logo-fallback-login" style="display:none;width:70px;height:70px;margin-bottom:14px;margin-top:14px">
+      <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" width="70" height="70">
+        <path d="M50 15 L20 35 L15 60 L30 75 L50 80 L70 75 L85 60 L80 35 Z" stroke="#C8102E" stroke-width="3" fill="none"/>
+        <path d="M50 15 L30 5 L20 35 Z" stroke="#C8102E" stroke-width="3" fill="none"/>
+        <path d="M50 15 L70 5 L80 35 Z" stroke="#C8102E" stroke-width="3" fill="none"/>
+        <circle cx="37" cy="52" r="4" fill="#C8102E"/>
+        <circle cx="63" cy="52" r="4" fill="#C8102E"/>
+        <path d="M46 62 L50 65 L54 62 L50 58 Z" fill="#C8102E"/>
+      </svg>
+    </div>
+    <div class="login-title">LYNX</div>
+    <div class="login-subtitle">Inicia sesión para continuar</div>
+    <div class="login-form">
+      <div class="input-group">
+        <span class="input-icon">👤</span>
+        <input type="text" placeholder="Matrícula" value="110269852">
+      </div>
+      <div class="input-group">
+        <span class="input-icon">🔒</span>
+        <input type="password" placeholder="Contraseña" value="••••••••">
+      </div>
+      <div class="forgot">¿Olvidaste tu contraseña?</div>
+      <div class="remember"><input type="checkbox" checked> Recordarme</div>
+      <button class="btn-login" onclick="doLogin()">Iniciar sesión</button>
+      <div class="divider">o continúa con</div>
+      <button class="btn-faceid" onclick="doFaceID()">
+        <div class="faceid-icon">👁</div>Face ID
+      </button>
+    </div>
+    <div class="login-footer">¿No tienes cuenta? <span>Solicita acceso</span></div>
+  </div>
+
+  <!-- ══ SCANNING ══ -->
+  <div class="screen" id="scanning">
+    <div class="scan-ring"><div class="scan-face">😊</div></div>
+    <div class="scan-text">Reconociendo rostro...</div>
+    <div class="scan-sub">Mantén el teléfono frente a ti</div>
+  </div>
+
+  <!-- ══ DASHBOARD ══ -->
+  <div class="screen" id="dashboard">
+    <div class="dash-header">
+      <div class="dash-logo">
+        <img src="LOGO.png" class="dash-logo-img" alt="LYNX" onerror="this.style.display='none'">
+        <span class="dash-logo-text">LYNX</span>
+      </div>
+      <div class="dash-header-right">
+        <div class="notif-btn" onclick="openOverlay('notificaciones')">🔔<div class="notif-dot"></div></div>
+        <div class="avatar" onclick="openOverlay('credencial')">TG</div>
+      </div>
+    </div>
+
+    <div class="dash-content">
+      <div class="greeting-section">
+        <div class="greeting-name">¡Hola, Troncoso Galindo Melanie!</div>
+        <div class="greeting-info">🎓 Lic. en Ing. en Sist. Computación &nbsp;·&nbsp; <span>Matrícula 110269852</span></div>
+        <div class="greeting-info" style="margin-top:3px">📍 Campus Querétaro</div>
+      </div>
+
+      <div class="alert-banner" onclick="openOverlay('pagos')">
+        <div class="alert-icon">📅</div>
+        <div class="alert-content">
+          <div class="alert-title">¡No lo olvides!</div>
+          <div class="alert-sub">Tienes un pago pendiente. Realízalo antes del 31 de mayo.</div>
+        </div>
+        <div class="alert-arrow">›</div>
+      </div>
+
+      <div style="background:white;margin-bottom:7px;">
+        <div class="section-header">Accesos rápidos</div>
+        <div class="quick-grid">
+          <div class="quick-item" onclick="openOverlay('horarios')">
+            <div class="quick-icon">📅</div><div class="quick-label">Horarios</div>
+          </div>
+          <div class="quick-item" onclick="openOverlay('calificaciones')">
+            <div class="quick-icon">📋</div><div class="quick-label">Califica-ciones</div>
+          </div>
+          <div class="quick-item" onclick="openOverlay('pagos')">
+            <div class="quick-icon">💳</div><div class="quick-label">Pagos y becas</div>
+          </div>
+          <div class="quick-item" onclick="openOverlay('asesorias')">
+            <div class="quick-icon">💬</div><div class="quick-label">Asesorías</div>
+          </div>
+          <div class="quick-item" onclick="openOverlay('coordinador')">
+            <div class="quick-icon">👤</div><div class="quick-label">Coordinador</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="agenda-section">
+        <div class="agenda-header">
+          <div><div class="agenda-title">Agenda de hoy</div><div class="agenda-date">Martes 3 de junio</div></div>
+          <div class="agenda-more" onclick="openOverlay('horarios')">›</div>
+        </div>
+        <div class="agenda-item">
+          <div class="agenda-time">09:00<br>09:59</div>
+          <div class="agenda-bar"></div>
+          <div class="agenda-info">
+            <div class="agenda-class">Estadística Descriptiva</div>
+            <div class="agenda-room">📍 Salón 12-B004</div>
+          </div>
+        </div>
+        <div class="agenda-item">
+          <div class="agenda-time">10:00<br>10:59</div>
+          <div class="agenda-bar"></div>
+          <div class="agenda-info">
+            <div class="agenda-class">Física</div>
+            <div class="agenda-room">📍 Salón 11-A010</div>
+          </div>
+        </div>
+        <div class="agenda-item">
+          <div class="agenda-time">11:00<br>11:59</div>
+          <div class="agenda-bar"></div>
+          <div class="agenda-info">
+            <div class="agenda-class">Lógica y Programación Estructurada</div>
+            <div class="agenda-room">📍 Salón 11-C002</div>
+          </div>
+        </div>
+        <div class="agenda-item">
+          <div class="agenda-time">13:00<br>14:59</div>
+          <div class="agenda-bar"></div>
+          <div class="agenda-info">
+            <div class="agenda-class">Inglés V</div>
+            <div class="agenda-room">📍 Edificio G · G006</div>
+          </div>
+        </div>
+        <div class="agenda-item">
+          <div class="agenda-time">13:00<br>14:59</div>
+          <div class="agenda-bar"></div>
+          <div class="agenda-info">
+            <div class="agenda-class">Enfoque Sistémico</div>
+            <div class="agenda-room">📍 Salón 11-A015</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-section">
+        <div class="summary-header">
+          <div class="summary-title">Resumen académico</div>
+          <div class="summary-more">›</div>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-card" onclick="showToast('Avance académico: 6.29%')"><div class="summary-value">6.29%</div><div class="summary-label">Avance académico</div></div>
+          <div class="summary-card" onclick="openOverlay('promedio')"><div class="summary-value">9.13</div><div class="summary-label">Promedio general</div></div>
+          <div class="summary-card" onclick="openOverlay('aprobadas')"><div class="summary-value">4/52</div><div class="summary-label">Materias aprobadas</div></div>
+          <div class="summary-card" onclick="openOverlay('riesgo')"><div class="summary-value warning">⚠ 2</div><div class="summary-label">En riesgo</div></div>
+        </div>
+      </div>
+
+      <div class="ai-banner" onclick="openOverlay('asesorias')">
+        <div class="ai-icon">🤖</div>
+        <div class="ai-content">
+          <div class="ai-title">Asesorías recomendadas para ti</div>
+          <div class="ai-sub">LYNX.IA encontró <strong>2 asesorías</strong> que se adaptan a tu horario.</div>
+        </div>
+        <div class="ai-arrow">›</div>
+      </div>
+
+      <div class="notifs-section">
+        <div class="notifs-header">
+          <div class="notifs-title">Notificaciones <span class="notif-dot-red"></span></div>
+          <div class="notifs-all" onclick="openOverlay('notificaciones')">Ver todas</div>
+        </div>
+        <div class="notif-item">
+          <div class="notif-bullet"></div>
+          <div><div class="notif-text">Recordatorio: Tu próxima fecha de pago es el 31 de mayo.</div><div class="notif-time">Hace 2 horas</div></div>
+        </div>
+        <div class="notif-item">
+          <div class="notif-bullet"></div>
+          <div><div class="notif-text">Tu salón de Inglés ha cambiado al Edificio G, salón G006.</div><div class="notif-time">Hace 5 horas</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-nav">
+      <div class="nav-item active"><div class="nav-icon">🏠</div><div class="nav-label">Inicio</div></div>
+      <div class="nav-item" onclick="openOverlay('horarios')"><div class="nav-icon">📅</div><div class="nav-label">Horarios</div></div>
+      <div class="nav-item" onclick="openOverlay('asesorias')"><div class="nav-icon">💬</div><div class="nav-label">Asesorías</div></div>
+      <div class="nav-item" onclick="openOverlay('pagos')"><div class="nav-icon">💳</div><div class="nav-label">Pagos</div></div>
+      <div class="nav-item" onclick="openOverlay('mas')"><div class="nav-icon">☰</div><div class="nav-label">Más</div></div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: ASESORÍAS ══ -->
+  <div class="overlay-screen" id="ov-asesorias">
+    <div class="overlay-header">
+      <button class="overlay-back" onclick="closeOverlay('ov-asesorias')">‹</button>
+      <div class="overlay-title">Asesorías</div>
+    </div>
+    <div class="overlay-content">
+      <div class="asesoria-alert">
+        <div class="asesoria-alert-title">🤖 LYNX.IA — Materias en riesgo detectadas</div>
+        <div class="asesoria-alert-text">
+          Tus materias en riesgo son <strong>Estadística Descriptiva</strong> y <strong>Física</strong>. LYNX.IA ha encontrado dos asesorías disponibles con tus horarios y los de tus profesores:
+        </div>
+      </div>
+      <div class="asesoria-card">
+        <div class="asesoria-name">Rodríguez Olguín Luis Enrique</div>
+        <div class="asesoria-role">Asesor Académico · Estadística Descriptiva</div>
+        <div class="asesoria-avail"><span class="avail-dot"></span> Disponible de 3:00 – 7:00 pm · Lunes a Viernes</div>
+        <button class="btn-agendar" onclick="showToast('¡Asesoría agendada con Rodríguez!')">Agendar asesoría</button>
+      </div>
+      <div class="asesoria-card">
+        <div class="asesoria-name">González Gutiérrez Carlos Alberto</div>
+        <div class="asesoria-role">Asesor Académico · Física</div>
+        <div class="asesoria-avail"><span class="avail-dot"></span> Disponible de 12:00 – 5:00 pm · Lunes a Jueves</div>
+        <button class="btn-agendar" onclick="showToast('¡Asesoría agendada con González!')">Agendar asesoría</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: COORDINADOR ══ -->
+  <div class="overlay-screen" id="ov-coordinador">
+    <div class="overlay-header">
+      <button class="overlay-back" onclick="closeOverlay('ov-coordinador')">‹</button>
+      <div class="overlay-title">Coordinador</div>
+    </div>
+    <div class="overlay-content">
+      <div class="coord-card">
+        <div class="coord-avatar">👨‍💼</div>
+        <div class="coord-name">Maldonado Echegoyen Rodrigo</div>
+        <div class="coord-role">Coordinador de Carrera</div>
+        <div class="coord-avail"><span class="avail-dot" style="background:var(--green)"></span> Disponible de 3:00 – 7:00 pm · Lunes a Viernes</div>
+        <button class="btn-contactar" onclick="showToast('Abriendo contacto...')">Contactar coordinador</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: PAGOS Y BECAS ══ -->
+  <div class="overlay-screen" id="ov-pagos">
+    <div class="overlay-header">
+      <button class="overlay-back" onclick="closeOverlay('ov-pagos')">‹</button>
+      <div class="overlay-title">Pagos y Becas</div>
+    </div>
+    <div class="overlay-content">
+      <div class="beca-banner">
+        <div class="beca-title">🎓 Beca activa: 45%</div>
+        <div class="beca-text">Actualmente tienes una beca del 45%. ¡Renuévala antes del 2 de junio para no perderla!</div>
+      </div>
+      <div class="pago-section-title">Selecciona el pago que quieras realizar</div>
+      <div class="pago-item" onclick="showToast('Mensualidad')">
+        <div class="pago-name">💰 Mensualidad</div><div class="pago-arrow">›</div>
+      </div>
+      <div class="pago-item" onclick="showToast('Seguro de Futuro')">
+        <div class="pago-name">🔮 Seguro de Futuro</div><div class="pago-arrow">›</div>
+      </div>
+      <div class="pago-item" onclick="showToast('Seguro de Gastos Médicos')">
+        <div class="pago-name">🏥 Seguro de Gastos Médicos</div><div class="pago-arrow">›</div>
+      </div>
+      <div class="pago-item" onclick="showToast('Revoe')">
+        <div class="pago-name">📄 Revoe</div><div class="pago-arrow">›</div>
+      </div>
+      <div class="pago-item" onclick="showToast('Inscripción')">
+        <div class="pago-name">📝 Inscripción</div><div class="pago-arrow">›</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: CALIFICACIONES ══ -->
+  <div class="overlay-screen" id="ov-calificaciones">
+    <div class="overlay-header">
+      <button class="overlay-back" onclick="closeOverlay('ov-calificaciones')">‹</button>
+      <div class="overlay-title">Calificaciones</div>
+    </div>
+    <div class="overlay-content">
+      <div class="cal-header-card">
+        <div class="cal-periodo">Parcial 2 (Actual)</div>
+        <div class="cal-subtitle">LIC. SEMESTRAL PRIMAVERA 2026</div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-materia">Estadística Descriptiva</div>
+        <div class="cal-grade grade-mid">8.2</div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-materia">Lógica y Programación</div>
+        <div class="cal-grade grade-high">9.6</div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-materia">Estrategias de Aprendizaje</div>
+        <div class="cal-grade grade-mid">8.9</div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-materia">Álgebra</div>
+        <div class="cal-grade grade-high">9.4</div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-materia">Física</div>
+        <div class="cal-grade grade-mid">8.7</div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-materia">Enfoque Sistémico</div>
+        <div class="cal-grade grade-high">10</div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-materia">Inglés V</div>
+        <div class="grade-pending">Examen pendiente</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: HORARIOS ══ -->
+  <div class="overlay-screen" id="ov-horarios">
+    <div class="overlay-header">
+      <button class="overlay-back" onclick="closeOverlay('ov-horarios')">‹</button>
+      <div class="overlay-title">Horarios</div>
+    </div>
+    <div class="overlay-content">
+      <div style="padding:10px 10px 6px;font-size:11px;color:var(--gray-3);text-align:center">LIC. SEMESTRAL PRIMAVERA 2026</div>
+      <div class="schedule-table">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px">Hora</th>
+              <th>Lun</th>
+              <th>Mar</th>
+              <th>Mié</th>
+              <th>Jue</th>
+              <th>Vie</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-size:8px;color:var(--gray-3);text-align:center">7:00</td>
+              <td><div class="sch-block sch-prin"><div class="sch-time">7:00-7:59</div>PROG</div></td>
+              <td></td><td></td>
+              <td><div class="sch-block sch-prog"><div class="sch-time">7:00-8:59</div>PROG</div></td>
+              <td></td>
+            </tr>
+            <tr>
+              <td style="font-size:8px;color:var(--gray-3);text-align:center">8:00</td>
+              <td><div class="sch-block sch-prin"><div class="sch-time">8:00-8:59</div>PROG</div></td>
+              <td></td><td></td><td></td><td></td>
+            </tr>
+            <tr>
+              <td style="font-size:8px;color:var(--gray-3);text-align:center">9:00</td>
+              <td><div class="sch-block sch-esta"><div class="sch-time">9:00-9:59</div>ESTA</div></td>
+              <td><div class="sch-block sch-prog"><div class="sch-time">9:00-9:59</div>PROG</div></td>
+              <td></td>
+              <td><div class="sch-block sch-mate"><div class="sch-time">9:00-10:59</div>ÁLGE</div></td>
+              <td></td>
+            </tr>
+            <tr>
+              <td style="font-size:8px;color:var(--gray-3);text-align:center">10:00</td>
+              <td><div class="sch-block sch-fisi"><div class="sch-time">10:00-10:59</div>FÍSI</div></td>
+              <td></td>
+              <td><div class="sch-block sch-esta"><div class="sch-time">10:00-11:59</div>ESTA</div></td>
+              <td></td><td></td>
+            </tr>
+            <tr>
+              <td style="font-size:8px;color:var(--gray-3);text-align:center">11:00</td>
+              <td><div class="sch-block sch-mate"><div class="sch-time">11:00-11:59</div>ÁLGE</div></td>
+              <td></td><td></td>
+              <td><div class="sch-block sch-fisi"><div class="sch-time">11:00-12:59</div>FÍSI</div></td>
+              <td></td>
+            </tr>
+            <tr>
+              <td style="font-size:8px;color:var(--gray-3);text-align:center">13:00</td>
+              <td><div class="sch-block sch-lein"><div class="sch-time">13:00-14:29</div>LEIN</div></td>
+              <td><div class="sch-block sch-sgti"><div class="sch-time">13:00-14:59</div>SGTI</div></td>
+              <td><div class="sch-block sch-lein"><div class="sch-time">13:00-14:29</div>LEIN</div></td>
+              <td><div class="sch-block sch-sgti"><div class="sch-time">13:00-13:59</div>SGTI</div></td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="padding:12px 14px 0">
+        <div style="font-size:11px;font-weight:600;color:var(--black);margin-bottom:8px">Leyenda</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <span style="font-size:10px;background:#b3d4f5;color:#1a4d7c;padding:3px 8px;border-radius:6px;font-weight:600">PROG – Programación</span>
+          <span style="font-size:10px;background:#e5b99b;color:#6b3210;padding:3px 8px;border-radius:6px;font-weight:600">ESTA – Estadística</span>
+          <span style="font-size:10px;background:#a8d5b5;color:#1a5c30;padding:3px 8px;border-radius:6px;font-weight:600">FÍSI – Física</span>
+          <span style="font-size:10px;background:#c9b3e8;color:#4a1f7a;padding:3px 8px;border-radius:6px;font-weight:600">ÁLGE – Álgebra</span>
+          <span style="font-size:10px;background:#7ee8e0;color:#0d5c58;padding:3px 8px;border-radius:6px;font-weight:600">LEIN – Inglés V</span>
+          <span style="font-size:10px;background:#82c3ec;color:#1a4d7c;padding:3px 8px;border-radius:6px;font-weight:600">SGTI – Enf. Sistémico</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: CREDENCIAL ══ -->
+  <div class="overlay-screen" id="ov-credencial">
+    <div class="overlay-header" style="background:#f2f2f7;border-bottom:none;">
+      <button class="overlay-back" onclick="closeOverlay('ov-credencial')">‹</button>
+      <div class="overlay-title">Credencial Institucional</div>
+    </div>
+    <div class="overlay-content" style="padding:10px 0 20px;">
+      <div class="credencial-wrap">
+        <div class="credencial-card">
+          <div class="credencial-top">
+            <div class="credencial-uvm-logo">UVM</div>
+            <div class="credencial-bump"></div>
+          </div>
+          <div class="credencial-body">
+            <div class="credencial-role">Estudiante</div>
+            <div class="credencial-name">Troncoso Galindo<br>Melanie</div>
+            <div class="credencial-carrera">Licenciatura · Lic En Ing En Sist Computacion</div>
+            <div class="credencial-campus">Campus QUERETARO</div>
+            <div class="credencial-qr-wrap">
+              <svg class="credencial-qr" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+                <!-- QR code visual replica -->
+                <rect width="120" height="120" fill="white"/>
+                <!-- Top-left finder -->
+                <rect x="8" y="8" width="28" height="28" fill="black" rx="2"/>
+                <rect x="12" y="12" width="20" height="20" fill="white" rx="1"/>
+                <rect x="16" y="16" width="12" height="12" fill="black" rx="1"/>
+                <!-- Top-right finder -->
+                <rect x="84" y="8" width="28" height="28" fill="black" rx="2"/>
+                <rect x="88" y="12" width="20" height="20" fill="white" rx="1"/>
+                <rect x="92" y="16" width="12" height="12" fill="black" rx="1"/>
+                <!-- Bottom-left finder -->
+                <rect x="8" y="84" width="28" height="28" fill="black" rx="2"/>
+                <rect x="12" y="88" width="20" height="20" fill="white" rx="1"/>
+                <rect x="16" y="92" width="12" height="12" fill="black" rx="1"/>
+                <!-- Data modules (decorative pattern) -->
+                <rect x="40" y="8" width="4" height="4" fill="black"/>
+                <rect x="48" y="8" width="4" height="4" fill="black"/>
+                <rect x="56" y="8" width="4" height="4" fill="black"/>
+                <rect x="64" y="8" width="4" height="4" fill="black"/>
+                <rect x="40" y="16" width="4" height="4" fill="black"/>
+                <rect x="56" y="16" width="4" height="4" fill="black"/>
+                <rect x="72" y="16" width="4" height="4" fill="black"/>
+                <rect x="44" y="24" width="4" height="4" fill="black"/>
+                <rect x="60" y="24" width="4" height="4" fill="black"/>
+                <rect x="68" y="24" width="4" height="4" fill="black"/>
+                <rect x="8" y="40" width="4" height="4" fill="black"/>
+                <rect x="16" y="40" width="4" height="4" fill="black"/>
+                <rect x="24" y="40" width="4" height="4" fill="black"/>
+                <rect x="40" y="40" width="4" height="4" fill="black"/>
+                <rect x="52" y="40" width="4" height="4" fill="black"/>
+                <rect x="64" y="40" width="4" height="4" fill="black"/>
+                <rect x="76" y="40" width="4" height="4" fill="black"/>
+                <rect x="88" y="40" width="4" height="4" fill="black"/>
+                <rect x="100" y="40" width="4" height="4" fill="black"/>
+                <rect x="108" y="40" width="4" height="4" fill="black"/>
+                <rect x="8" y="48" width="4" height="4" fill="black"/>
+                <rect x="24" y="48" width="4" height="4" fill="black"/>
+                <rect x="44" y="48" width="4" height="4" fill="black"/>
+                <rect x="60" y="48" width="4" height="4" fill="black"/>
+                <rect x="72" y="48" width="4" height="4" fill="black"/>
+                <rect x="84" y="48" width="4" height="4" fill="black"/>
+                <rect x="96" y="48" width="4" height="4" fill="black"/>
+                <rect x="108" y="48" width="4" height="4" fill="black"/>
+                <rect x="12" y="56" width="4" height="4" fill="black"/>
+                <rect x="28" y="56" width="4" height="4" fill="black"/>
+                <rect x="40" y="56" width="4" height="4" fill="black"/>
+                <rect x="56" y="56" width="4" height="4" fill="black"/>
+                <rect x="68" y="56" width="4" height="4" fill="black"/>
+                <rect x="80" y="56" width="4" height="4" fill="black"/>
+                <rect x="92" y="56" width="4" height="4" fill="black"/>
+                <rect x="104" y="56" width="4" height="4" fill="black"/>
+                <rect x="8" y="64" width="4" height="4" fill="black"/>
+                <rect x="20" y="64" width="4" height="4" fill="black"/>
+                <rect x="36" y="64" width="4" height="4" fill="black"/>
+                <rect x="52" y="64" width="4" height="4" fill="black"/>
+                <rect x="64" y="64" width="4" height="4" fill="black"/>
+                <rect x="76" y="64" width="4" height="4" fill="black"/>
+                <rect x="88" y="64" width="4" height="4" fill="black"/>
+                <rect x="100" y="64" width="4" height="4" fill="black"/>
+                <rect x="108" y="64" width="4" height="4" fill="black"/>
+                <rect x="8" y="72" width="4" height="4" fill="black"/>
+                <rect x="16" y="72" width="4" height="4" fill="black"/>
+                <rect x="32" y="72" width="4" height="4" fill="black"/>
+                <rect x="48" y="72" width="4" height="4" fill="black"/>
+                <rect x="60" y="72" width="4" height="4" fill="black"/>
+                <rect x="72" y="72" width="4" height="4" fill="black"/>
+                <rect x="84" y="72" width="4" height="4" fill="black"/>
+                <rect x="96" y="72" width="4" height="4" fill="black"/>
+                <rect x="40" y="88" width="4" height="4" fill="black"/>
+                <rect x="52" y="88" width="4" height="4" fill="black"/>
+                <rect x="64" y="88" width="4" height="4" fill="black"/>
+                <rect x="76" y="88" width="4" height="4" fill="black"/>
+                <rect x="88" y="88" width="4" height="4" fill="black"/>
+                <rect x="104" y="88" width="4" height="4" fill="black"/>
+                <rect x="44" y="96" width="4" height="4" fill="black"/>
+                <rect x="60" y="96" width="4" height="4" fill="black"/>
+                <rect x="68" y="96" width="4" height="4" fill="black"/>
+                <rect x="80" y="96" width="4" height="4" fill="black"/>
+                <rect x="100" y="96" width="4" height="4" fill="black"/>
+                <rect x="108" y="96" width="4" height="4" fill="black"/>
+                <rect x="40" y="104" width="4" height="4" fill="black"/>
+                <rect x="56" y="104" width="4" height="4" fill="black"/>
+                <rect x="72" y="104" width="4" height="4" fill="black"/>
+                <rect x="84" y="104" width="4" height="4" fill="black"/>
+                <rect x="96" y="104" width="4" height="4" fill="black"/>
+                <rect x="108" y="104" width="4" height="4" fill="black"/>
+              </svg>
+            </div>
+            <div class="credencial-matricula">110269852</div>
+            <div class="credencial-vigencia">VIGENCIA: 16/08/2026</div>
+          </div>
+        </div>
+        <div class="credencial-subtitle">Presenta esta credencial para acceder a instalaciones UVM</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: NOTIFICACIONES ══ -->
+  <div class="overlay-screen" id="ov-notificaciones">
+    <div class="overlay-header">
+      <button class="overlay-back" onclick="closeOverlay('ov-notificaciones')">‹</button>
+      <div class="overlay-title">Notificaciones</div>
+    </div>
+    <div class="overlay-content">
+      <div class="notif-section-label">Recientes</div>
+      <div class="notif-full-item" onclick="openOverlay('pagos')">
+        <div class="notif-full-icon">📅</div>
+        <div class="notif-full-content">
+          <div class="notif-full-title">Recordatorio de pago <span class="notif-badge-new">Nueva</span></div>
+          <div class="notif-full-text">Tu próxima fecha de pago es el 31 de mayo. No olvides realizar tu mensualidad a tiempo.</div>
+          <div class="notif-full-time">Hoy · Hace 2 horas</div>
+        </div>
+      </div>
+      <div class="notif-full-item" onclick="openOverlay('horarios')">
+        <div class="notif-full-icon">🏫</div>
+        <div class="notif-full-content">
+          <div class="notif-full-title">Cambio de salón <span class="notif-badge-new">Nueva</span></div>
+          <div class="notif-full-text">Tu salón de Inglés ha cambiado al Edificio G, salón G006. A partir del próximo lunes.</div>
+          <div class="notif-full-time">Hoy · Hace 5 horas</div>
+        </div>
+      </div>
+      <div class="notif-full-item" onclick="showToast('Gimnasio cerrado del 2 al 12 de junio')">
+        <div class="notif-full-icon">🏋️</div>
+        <div class="notif-full-content">
+          <div class="notif-full-title">Oficina de Cultura y Deportes</div>
+          <div class="notif-full-text">El gimnasio estará cerrado del 2 al 12 de junio debido a trabajos de renovación. Disculpa los inconvenientes.</div>
+          <div class="notif-full-time">Hoy · Hace 8 horas</div>
+        </div>
+      </div>
+      <div class="notif-section-label" style="margin-top:6px">Meses anteriores</div>
+      <div class="notif-full-item" onclick="showToast('Parcialidad de mayo pagada')">
+        <div class="notif-full-icon">✅</div>
+        <div class="notif-full-content">
+          <div class="notif-full-title">Parcialidad pagada</div>
+          <div class="notif-full-text">Tu parcialidad de mayo por $4,200 ha sido registrada exitosamente. Gracias por tu pago puntual.</div>
+          <div class="notif-full-time">Mayo 1, 2026</div>
+        </div>
+      </div>
+      <div class="notif-full-item" onclick="showToast('Parcialidad de abril pagada')">
+        <div class="notif-full-icon">✅</div>
+        <div class="notif-full-content">
+          <div class="notif-full-title">Parcialidad pagada</div>
+          <div class="notif-full-text">Tu parcialidad de abril por $4,200 ha sido registrada exitosamente. Gracias por tu pago puntual.</div>
+          <div class="notif-full-time">Abril 1, 2026</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: MATERIAS EN RIESGO ══ -->
+  <div class="overlay-screen" id="ov-riesgo">
+    <div class="overlay-header">
+      <button class="overlay-back" onclick="closeOverlay('ov-riesgo')">‹</button>
+      <div class="overlay-title">Materias en riesgo</div>
+    </div>
+    <div class="overlay-content">
+      <div class="riesgo-tip">⚠️ Tienes <strong>2 materias</strong> con calificaciones en zona de riesgo este parcial. LYNX.IA recomienda agendar asesorías para mejorar tu desempeño.</div>
+      <div class="riesgo-card">
+        <div class="riesgo-icon">📊</div>
+        <div>
+          <div class="riesgo-name">Estadística Descriptiva</div>
+          <div class="riesgo-sub">Parcial 2 · Dr. Hernández Torres</div>
+        </div>
+        <div class="riesgo-grade">8.2</div>
+      </div>
+      <div class="riesgo-card">
+        <div class="riesgo-icon">⚛️</div>
+        <div>
+          <div class="riesgo-name">Física</div>
+          <div class="riesgo-sub">Parcial 2 · Ing. Ramírez Vega</div>
+        </div>
+        <div class="riesgo-grade">8.7</div>
+      </div>
+      <div style="padding:0 14px;margin-top:8px">
+        <button class="btn-agendar" style="border-radius:12px" onclick="closeOverlay('ov-riesgo');setTimeout(()=>openOverlay('asesorias'),380)">Ver asesorías disponibles</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: PROMEDIO ══ -->
+  <div class="overlay-screen" id="ov-promedio">
+    <div class="overlay-header">
+      <button class="overlay-back" onclick="closeOverlay('ov-promedio')">‹</button>
+      <div class="overlay-title">Promedio general</div>
+    </div>
+    <div class="overlay-content">
+      <div class="promedio-banner">
+        <div class="promedio-value">9.13</div>
+        <div class="promedio-label">Promedio del semestre actual</div>
+      </div>
+      <div class="promedio-msg">
+        🎓 <strong>¡Aún sigues manteniendo tu beca del 45%</strong> gracias a tu promedio de este semestre! Cualquier duda comunícate con tu coordinador.
+      </div>
+      <div class="promedio-cae">
+        <strong>¿Tu promedio no es correcto?</strong><br>
+        Contacta nuestro departamento de <strong>CAE</strong>.<br>
+        Disponible todos los días de <strong>9:00 am a 6:00 pm</strong>.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: MATERIAS APROBADAS ══ -->
+  <div class="overlay-screen" id="ov-aprobadas">
+    <div class="overlay-header">
+      <button class="overlay-back" onclick="closeOverlay('ov-aprobadas')">‹</button>
+      <div class="overlay-title">Materias aprobadas</div>
+    </div>
+    <div class="overlay-content">
+      <div style="padding:0 14px 10px;font-size:12px;color:var(--gray-3)">4 de 52 materias aprobadas · Primavera 2026</div>
+      <div class="aprobada-card">
+        <div class="aprobada-left">
+          <div class="aprobada-icon">🌐</div>
+          <div>
+            <div class="aprobada-name">Inglés I</div>
+            <div class="aprobada-periodo">Otoño 2024</div>
+          </div>
+        </div>
+        <div class="aprobada-grade">9.8</div>
+      </div>
+      <div class="aprobada-card">
+        <div class="aprobada-left">
+          <div class="aprobada-icon">🌐</div>
+          <div>
+            <div class="aprobada-name">Inglés II</div>
+            <div class="aprobada-periodo">Primavera 2025</div>
+          </div>
+        </div>
+        <div class="aprobada-grade">9.5</div>
+      </div>
+      <div class="aprobada-card">
+        <div class="aprobada-left">
+          <div class="aprobada-icon">🌐</div>
+          <div>
+            <div class="aprobada-name">Inglés III</div>
+            <div class="aprobada-periodo">Otoño 2025</div>
+          </div>
+        </div>
+        <div class="aprobada-grade">9.2</div>
+      </div>
+      <div class="aprobada-card">
+        <div class="aprobada-left">
+          <div class="aprobada-icon">🌐</div>
+          <div>
+            <div class="aprobada-name">Inglés IV</div>
+            <div class="aprobada-periodo">Primavera 2026</div>
+          </div>
+        </div>
+        <div class="aprobada-grade">9.0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OVERLAY: MÁS ══ -->
+  <div class="overlay-screen" id="ov-mas">
+    <div class="mas-header">
+      <div>
+        <div class="mas-header-title">Menú</div>
+        <div class="mas-header-sub">UVM Campus Querétaro</div>
+      </div>
+      <button class="mas-close" onclick="closeOverlay('ov-mas')">✕</button>
+    </div>
+    <div class="mas-content">
+      <!-- Profile card -->
+      <div style="padding:14px 0 6px">
+        <div class="mas-profile-card" onclick="closeOverlay('ov-mas');setTimeout(()=>openOverlay('credencial'),380)">
+          <div class="mas-avatar">TG</div>
+          <div>
+            <div class="mas-profile-name">Troncoso Galindo Melanie</div>
+            <div class="mas-profile-sub">Matrícula 110269852 · Ver credencial →</div>
+          </div>
+          <div class="mas-profile-arrow">›</div>
+        </div>
+      </div>
+
+      <!-- Quick actions grid -->
+      <div class="mas-section-label">Académico</div>
+      <div class="mas-grid">
+        <div class="mas-card" onclick="closeOverlay('ov-mas');setTimeout(()=>openOverlay('calificaciones'),380)">
+          <div class="mas-card-icon" style="background:#e8f5e9">📋</div>
+          <div>
+            <div class="mas-card-label">Calificaciones</div>
+            <div class="mas-card-sub">Parcial 2 actual</div>
+          </div>
+        </div>
+        <div class="mas-card" onclick="closeOverlay('ov-mas');setTimeout(()=>openOverlay('horarios'),380)">
+          <div class="mas-card-icon" style="background:#e3f2fd">📅</div>
+          <div>
+            <div class="mas-card-label">Horarios</div>
+            <div class="mas-card-sub">Semestre actual</div>
+          </div>
+        </div>
+        <div class="mas-card" onclick="closeOverlay('ov-mas');setTimeout(()=>openOverlay('aprobadas'),380)">
+          <div class="mas-card-icon" style="background:#f3e5f5">🎓</div>
+          <div>
+            <div class="mas-card-label">Avance académico</div>
+            <div class="mas-card-sub">4 aprobadas</div>
+          </div>
+        </div>
+        <div class="mas-card" onclick="closeOverlay('ov-mas');setTimeout(()=>openOverlay('asesorias'),380)">
+          <div class="mas-card-icon" style="background:#fff3e0">💬</div>
+          <div>
+            <div class="mas-card-label">Asesorías</div>
+            <div class="mas-card-sub">2 disponibles</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Services list -->
+      <div class="mas-section-label">Servicios</div>
+      <div class="mas-list">
+        <div class="mas-list-item" onclick="closeOverlay('ov-mas');setTimeout(()=>openOverlay('pagos'),380)">
+          <div class="mas-list-icon">💳</div>
+          <div class="mas-list-content">
+            <div class="mas-list-label">Pagos y Becas</div>
+            <div class="mas-list-sub">Beca activa 45% · Pago pendiente</div>
+          </div>
+          <div class="mas-list-arrow">›</div>
+        </div>
+        <div class="mas-list-item" onclick="closeOverlay('ov-mas');setTimeout(()=>openOverlay('coordinador'),380)">
+          <div class="mas-list-icon">👨‍💼</div>
+          <div class="mas-list-content">
+            <div class="mas-list-label">Coordinador de Carrera</div>
+            <div class="mas-list-sub">Maldonado Echegoyen Rodrigo</div>
+          </div>
+          <div class="mas-list-arrow">›</div>
+        </div>
+        <div class="mas-list-item" onclick="showToast('Abriendo Biblioteca Virtual...')">
+          <div class="mas-list-icon">📚</div>
+          <div class="mas-list-content">
+            <div class="mas-list-label">Biblioteca Virtual</div>
+            <div class="mas-list-sub">Acceso a recursos digitales</div>
+          </div>
+          <div class="mas-list-arrow">›</div>
+        </div>
+        <div class="mas-list-item" onclick="showToast('Abriendo UVM Store...')">
+          <div class="mas-list-icon">🛍️</div>
+          <div class="mas-list-content">
+            <div class="mas-list-label">UVM Store</div>
+            <div class="mas-list-sub">Artículos y merch oficiales</div>
+          </div>
+          <div class="mas-list-arrow">›</div>
+        </div>
+        <div class="mas-list-item" onclick="showToast('Abriendo Bolsa de Trabajo...')">
+          <div class="mas-list-icon">💼</div>
+          <div class="mas-list-content">
+            <div class="mas-list-label">Bolsa de Trabajo</div>
+            <div class="mas-list-sub">Vacantes y prácticas profesionales</div>
+          </div>
+          <div class="mas-list-arrow">›</div>
+        </div>
+      </div>
+
+      <!-- Other -->
+      <div class="mas-section-label">Otros</div>
+      <div class="mas-list">
+        <div class="mas-list-item" onclick="closeOverlay('ov-mas');setTimeout(()=>openOverlay('notificaciones'),380)">
+          <div class="mas-list-icon">🔔</div>
+          <div class="mas-list-content">
+            <div class="mas-list-label">Notificaciones</div>
+            <div class="mas-list-sub">5 notificaciones</div>
+          </div>
+          <div class="mas-list-arrow">›</div>
+        </div>
+        <div class="mas-list-item" onclick="showToast('CAE: Disponible 9am–6pm todos los días')">
+          <div class="mas-list-icon">❓</div>
+          <div class="mas-list-content">
+            <div class="mas-list-label">CAE</div>
+            <div class="mas-list-sub">Centro de Atención Escolar · 9am–6pm</div>
+          </div>
+          <div class="mas-list-arrow">›</div>
+        </div>
+        <div class="mas-list-item" onclick="showToast('Términos y condiciones')">
+          <div class="mas-list-icon">📝</div>
+          <div class="mas-list-content">
+            <div class="mas-list-label">Términos y condiciones</div>
+            <div class="mas-list-sub">Aviso de privacidad</div>
+          </div>
+          <div class="mas-list-arrow">›</div>
+        </div>
+        <div class="mas-list-item" onclick="showToast('Cerrando sesión...');setTimeout(()=>{closeOverlay(\'ov-mas\');showScreen(\'login\')},1200)">
+          <div class="mas-list-icon">🚪</div>
+          <div class="mas-list-content">
+            <div class="mas-list-label" style="color:#c0392b">Cerrar sesión</div>
+            <div class="mas-list-sub">Melanie Troncoso</div>
+          </div>
+          <div class="mas-list-arrow">›</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+</div><!-- end phone -->
+
+<script>
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+  function doLogin() {
+    showScreen('scanning');
+    setTimeout(() => showScreen('dashboard'), 2000);
+  }
+  function doFaceID() {
+    showScreen('scanning');
+    setTimeout(() => showScreen('dashboard'), 2000);
+  }
+  function openOverlay(name) {
+    document.getElementById('ov-' + name).classList.add('open');
+  }
+  function closeOverlay(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+</script>
+</body>
+</html>
